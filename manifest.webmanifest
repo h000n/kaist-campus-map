@@ -1,0 +1,28 @@
+{
+  "name": "KAIST 캠퍼스 생활 지도",
+  "short_name": "KAIST Map",
+  "start_url": "./",
+  "display": "standalone",
+  "theme_color": "#087965",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "mark.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ]
+}

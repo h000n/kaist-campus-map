@@ -1,0 +1,7 @@
+# Local copies of public input data used for build-map.cjs and the timetable review
+/main.osm
+/munji.osm
+/hwa.osm
+/seoul.osm
+/bus-ref.tmp
+/bus-data.tmp
