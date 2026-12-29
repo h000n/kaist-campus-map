@@ -34,6 +34,7 @@ nav{padding:0 18px;border-bottom:1px solid var(--line)}
 nav button{flex:1;padding:13px 0;border-radius:0;color:var(--muted);gap:7px;white-space:nowrap}
 nav button[aria-pressed=true]{background:none;box-shadow:0 3px var(--green);color:var(--green)}
 #grip{display:none}
+#sheetScroll{display:contents}
 #filters{padding:20px 21px 17px;position:relative;border-bottom:7px solid var(--soft)}
 .search{display:flex;align-items:center;gap:9px;border:1.4px solid var(--line);background:var(--soft);border-radius:13px;padding:0 12px;height:48px;color:var(--muted)}
 .search:focus-within{background:var(--paper);border-color:var(--green);box-shadow:0 0 0 3px var(--tint)}
@@ -140,67 +141,9 @@ textarea{width:100%;resize:vertical}
 .pin em{font-style:normal;background:#263f46;color:white;font-size:10px;border-radius:24px;position:absolute;top:-9px;right:-8px;padding:1px 5px;border:1px solid white}
 .pin:hover,.pinwrap:focus .pin,.pin.active{transform:scale(1.15);outline:2px solid var(--green)}
 .numberpin{background:#116ed4;color:white;display:grid;place-items:center;border:2px solid white;border-radius:50%;font-weight:bold;box-shadow:var(--shadow)}
-@media(max-width:760px){
-  main{display:block;position:relative;--panel:43%;--top:106px}
-  .full main{--panel:calc(100% - var(--top))}
-  .fold main{--panel:67px}
-  aside{position:absolute;bottom:0;width:100%;height:var(--panel);border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 14px #192c3521}
-  #stage{position:absolute;inset:var(--top) 0 min(var(--panel),52%)}
-  #brand,nav{position:fixed;left:0;right:0;background:var(--paper)}
-  #brand{top:0;padding:8px 14px;height:55px}
-  nav{top:55px;height:51px;padding:0 8px}
-  nav button{font-size:.87em}
-  .logo{font-size:1.3em}.logo img{width:30px}
-  #grip{display:grid;place-items:center;touch-action:none;flex:none;position:sticky;top:0;background:var(--paper);z-index:5}
-  #grip button{height:22px;touch-action:none;width:80px}
-  #grip button:before{content:'';height:4px;width:38px;background:var(--line);border-radius:6px}
-  #filters{padding:0 14px 8px;border-width:1px}
-  #chips{margin-top:7px;gap:4px}
-  #suggest{position:fixed;top:calc(100% - var(--panel) + 65px);max-height:calc(var(--panel) - 75px)}
-  .search{height:42px}.search input{font-size:16px}
-  #camp{top:10px;left:10px;padding:3px}
-  #camp button{min-width:0;padding:7px 11px;font-size:.82em}
-  #tools{top:10px;right:10px;gap:6px}
-  #tools button{font-size:0;gap:0}
-  #tools button,#controls button{min-height:38px;padding:9px}
-  #controls{bottom:24px;right:10px;gap:7px}
-  #guide{bottom:21px;font-size:.86em}
-  #guide img{width:27px}
-  #popup{top:55px;right:10px;max-height:calc(100% - 64px)}
-  .listHead{padding:6px 14px}.back{padding:3px 12px}
-  #rows,.panel{padding:0 16px 15px}
-  .panel{padding-top:12px}
-  .full #stage{visibility:hidden}
-  .fold aside{overflow:hidden}
-  .fold #filters{display:none}
-  body.full #toast{z-index:99}
-  body.full main:has(#popup:not([hidden])){--panel:43%}
-  body.full main:has(#popup:not([hidden])) #stage{visibility:visible}
-  .fold #content{min-height:45px}
-  .fold #rows{display:none}
-  .extra,#refine{max-height:125px}
-  #chips>.chip{font-size:.8em}
-  #toast{position:fixed;top:120px;bottom:auto}
-}
-@media(max-height:580px) and (max-width:760px){
-  main{--panel:50%}#controls>div,#guide{display:none}
-}
-
-@media(max-width:760px){
-  .full .extra,.full #refine{max-height:32dvh}
-  .full .extra{max-height:27dvh}
-  .full #content{min-height:180px}
-  .full #grip button:before{background:var(--green)}
-  #popup button{min-height:38px}
-  #stage:has(#popup:not([hidden])) #controls{display:none}
-  #guide button{font-size:.88em}
-}
-@media(max-width:360px){
-  #camp button{padding:7px}
-  #chips>.chip{gap:3px;font-size:.76em;padding-inline:4px}
-  #tools button{padding:8px}
-  nav button{gap:3px;font-size:.78em}
-}
+#clearQuery{width:42px;height:42px;margin-right:-10px;flex:none}
+#clearQuery:not([hidden])+kbd{display:none}
+#search::-webkit-search-cancel-button{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* Navigation, keyboard dialogs and compact campus controls */
@@ -253,43 +196,117 @@ input[type=text]{flex:1;min-width:0;border:1px solid var(--line);background:var(
   #camp{left:8px;right:112px;width:fit-content;max-width:calc(100% - 116px);overflow-x:auto;scrollbar-width:thin}
   #camp button{min-width:0;padding-inline:10px;flex-shrink:0}
 }
-@media(max-width:760px){
-  nav button{font-size:.83em;flex-direction:column;gap:1px;padding:4px 0}
-  nav button svg{width:16px;height:16px}
-  #popup,#popup.wide{top:auto;bottom:0;right:0;left:0;width:100%;max-width:none;max-height:85dvh;border-radius:20px 20px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
-  #compareBar{top:162px;right:9px}
-  .full #compareBar{top:8px;right:108px}
-  #compareBar button{font-size:.78em;padding:7px}
-  #camp{display:flex;width:auto;right:104px;max-width:none}
-  #camp button{padding:7px 4px;flex:1;font-size:.78em;white-space:nowrap}
-  .large #camp button{font-size:.67em}
-  #tools button{padding:8px}
-  .fold main{--panel:77px}
+
+/* Shared phone controls, including split view in landscape */
+@media(max-width:760px),(max-height:520px) and (max-width:1030px){
+  main{height:var(--visible-height,100dvh)}
+  #brand{padding:4px 12px}
+  #brand button,#tools button,#controls button,#popup button,.sideActions button,.panel .actions>*,
+  .form button,.back button,#suggest button,.listHead button,#notice button,.panel summary{min-width:44px;min-height:44px}
+  #brand .logo{font-size:1.28em}
+  .logo img{width:30px}
+  nav button{font-size:.84em;flex-direction:column;gap:2px;min-height:44px;padding:5px 0}
+  nav button svg{width:20px;height:20px}
+  #filters{padding:0 12px 8px;border-width:1px}
+  #chips{margin-top:8px;gap:5px}
+  #chips>.chip{font-size:.84em;min-height:40px;padding:6px 4px;gap:4px}
+  .extra,.extra .chip{min-height:40px}
+  #refine{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #refine label,.form label,#popup label{min-width:0}
+  .search{height:46px;gap:6px}
+  .search input,textarea,select,input[type=text],input[type=number]{font-size:max(16px,1em);min-height:44px}
+  kbd{display:none}
+  #suggest{left:12px;right:12px;top:49px;overscroll-behavior:contain;max-height:min(48dvh,var(--suggest-height,360px))}
+  #camp{display:flex;top:8px;left:8px;right:108px;padding:3px;max-width:none;width:auto;gap:2px}
+  #camp button{flex:1;min-width:40px;min-height:38px;font-size:clamp(12px,3.3vw,14px);padding:4px 2px;white-space:nowrap}
+  #tools{top:8px;right:8px;gap:6px}
+  #tools button,#controls button{padding:8px}
+  #controls{bottom:23px;right:8px;gap:8px}
+  #guide{bottom:22px;font-size:.9em}
+  #guide button{min-height:42px}
+  #guide img{width:28px}
+  #popup,#popup.wide{top:auto;bottom:var(--keyboard,0px);right:0;left:0;width:100%;max-width:none;max-height:calc(var(--visible-height,100dvh) - 16px - env(safe-area-inset-top));border-radius:20px 20px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
+  #popup select{max-width:70%}
+  #toast{top:calc(env(safe-area-inset-top) + 62px);bottom:auto;pointer-events:none}
+  #rows,.panel{padding:0 14px 16px}
+  .panel{padding-top:10px;overflow-wrap:anywhere}
+  .panel summary{padding-block:10px}
+  .listHead,.back{padding:3px 10px;flex-wrap:wrap}
+  .listHead button{padding:5px;gap:3px}
+  #content>.chip{margin:2px 12px 6px}
+  .card>button:first-child{gap:10px;padding:14px 0}
+  .card .save{margin-top:0}
+  .sideActions{gap:0}
+  #schedule{resize:none}
+  #panel{overflow-anchor:none}
+  #refine,.extra{max-height:none}
+  #notice label{min-width:0;flex-wrap:wrap}
+  .panel h1{min-width:0}
+  .line>:is(.save,.compare){min-height:44px;min-width:44px}
+  #compareBar button{font-size:.84em;min-height:40px;padding:6px 10px}
 }
 @media(max-width:360px){
-  #camp button{font-size:.72em;padding-inline:3px}
-  .large #camp button{font-size:.61em}
-  .large #brand .logo{font-size:1em}
-  #brand button{padding:6px}
-  .full #compareBar{top:59px;right:8px}
+  #chips>.chip{font-size:.8em;padding-inline:2px}
+  #chips>.chip svg,.listHead .plain svg{display:none}
+  .listHead h2{font-size:1em}
+  #brand button{padding-inline:6px}
+  #brand .logo{font-size:1.13em}
+  .badge{width:36px;height:36px;border-radius:12px}
 }
-@media(max-height:520px) and (max-width:760px) and (orientation:landscape){
-  main{display:grid;grid-template-columns:min(50vw,340px) 1fr;--top:0}
-  aside,#stage,#brand,nav{position:relative;inset:auto;width:auto;height:auto}
-  aside{border-radius:0;display:block}
-  #brand{padding:5px 8px}
+
+/* The hidden map keeps its split height so Leaflet can fit search results. */
+@media(max-width:760px) and (min-height:521px),(max-width:760px) and (orientation:portrait),(max-width:559px){
+  main{display:block;position:relative;--top:calc(52px + env(safe-area-inset-top));--bottom:calc(58px + env(safe-area-inset-bottom));--room:calc(100% - var(--top) - var(--bottom));--split:min(var(--room),max(268px,44%));--panel:var(--split)}
+  [data-sheet=full] main{--panel:var(--room)}
+  [data-sheet=map] main{--panel:46px}
+  aside{position:absolute;bottom:var(--bottom);width:100%;display:block;height:clamp(46px,var(--drag-height,var(--panel)),var(--room));border-radius:18px 18px 0 0;box-shadow:0 -3px 16px #172f3621;overflow:hidden}
+  #sheetScroll{display:block;overflow:auto;height:calc(100% - 46px);overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}
+  #stage{position:absolute;inset:var(--top) 0 calc(var(--bottom) + var(--split) - 14px)}
+  [data-sheet=map] #stage,.dragging #stage{bottom:calc(var(--bottom) + 32px)}
+  [data-sheet=full]:not(.dragging) #stage{visibility:hidden}
+  .leaflet-bottom{bottom:14px}
+  .leaflet-control-scale{margin:0 0 2px 8px!important}
+  #controls,#guide{bottom:34px}
+  [data-sheet=full] aside{border-radius:0;box-shadow:none}
+  [data-sheet=map]:not(.dragging) #sheetScroll{display:none}
+  #brand,nav{position:fixed;left:0;right:0;background:var(--paper);z-index:8}
+  #brand{top:0;padding-top:calc(4px + env(safe-area-inset-top));height:var(--top);border-bottom:1px solid var(--line)}
+  nav{bottom:0;height:var(--bottom);padding:0 6px env(safe-area-inset-bottom);border:0;border-top:1px solid var(--line);box-shadow:0 -3px 12px #15353b09}
+  nav button{height:100%}
+  nav button[aria-pressed=true]{background:linear-gradient(var(--tint),transparent);box-shadow:inset 0 3px var(--green)}
+  #compareBar{top:calc(env(safe-area-inset-top) + 6px);left:54px;right:auto}
+  main:has(#compareBar button) .logo{font-size:0;gap:0}
+  #grip{display:grid;grid-template-columns:1fr minmax(66px,25%) 1fr;align-items:center;padding:0 8px;height:46px;touch-action:none;user-select:none;position:relative;background:var(--paper);z-index:7}
+  #grip button{min-height:44px;color:var(--green);font-size:.84em;touch-action:none;white-space:nowrap;gap:5px;padding:4px}
+  #mapSize{justify-self:start}
+  #panelSize{justify-self:end}
+  #handle:before{content:'';height:5px;width:42px;background:var(--muted);opacity:.48;border-radius:6px}
+  #handle{cursor:ns-resize}
+  .dragging #handle:before{background:var(--green);opacity:1}
+  #content,#rows,.panel{display:block;overflow:visible;min-height:0}
+  .extra,#refine{overflow:visible}
+  .typing main{--bottom:0px}
+  .typing #stage{min-height:180px}
+  .typing nav{display:none}
+}
+@media(max-height:680px) and (orientation:portrait) and (max-width:760px),(max-height:680px) and (max-width:559px){
+  body:not([data-sheet=map]) #controls>div,body:not([data-sheet=map]) #guide{display:none}
+}
+@media(max-height:520px) and (min-width:560px) and (max-width:1030px) and (orientation:landscape){
+  main{grid-template-columns:min(50vw,360px) 1fr;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+  aside{display:block;scroll-padding-top:46px;overscroll-behavior:contain}
+  #brand{padding:4px 8px}
   #brand .logo{font-size:1.05em}
-  nav{display:flex;position:sticky;top:0;z-index:2}
-  nav button{font-size:.76em}
-  nav button svg,#grip{display:none}
+  nav{position:sticky;top:0;background:var(--paper);z-index:7;padding:0 4px}
+  nav button{font-size:.8em}
+  nav button svg{display:none}
   #content,#rows,.panel{overflow:visible}
   #filters{padding:8px}
-  #suggest{position:absolute;top:54px;max-height:45dvh}
-  #camp{left:5px;right:94px}
-  #camp button{padding-inline:3px;font-size:.71em}
-  #tools{right:5px}
-  .full #stage{visibility:visible}
-  #popup,#popup.wide{width:min(95vw,560px);margin:auto;max-height:95dvh}
-  #compareBar,.full #compareBar{right:8px;top:60px}
-  #tools button{padding:7px}
+  #suggest{top:55px;max-height:46dvh}
+  #camp button{font-size:12px;min-width:38px}
+  #popup,#popup.wide{width:min(92vw,560px);margin:auto}
+  #compareBar{right:calc(8px + env(safe-area-inset-right));top:62px}
+  #guide{display:none}
+  #controls{bottom:26px}
+  .extra,#refine{overflow:visible}
 }

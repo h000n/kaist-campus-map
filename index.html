@@ -12,18 +12,24 @@
 </head>
 <body>
 <main>
-  <aside>
+  <aside id="panel">
     <header id="brand"></header>
     <nav id="nav"></nav>
-    <div id="grip"><button data-act="sheet" aria-label="목록 크기 조절"></button></div>
-    <section id="filters">
-      <div class="search"><i data-lucide="search"></i><input id="search" type="search" autocomplete="off" aria-label="시설 검색" aria-controls="suggest" aria-expanded="false"><kbd>/</kbd></div>
-      <div id="suggest" hidden></div>
-      <div id="chips"></div>
-      <div id="refine" hidden></div>
-    </section>
-    <div id="notice" role="status"></div>
-    <section id="content"></section>
+    <div id="grip">
+      <button id="mapSize" data-act="sheet" data-key="map" aria-controls="stage"></button>
+      <button id="handle" data-act="sheet" aria-controls="content"></button>
+      <button id="panelSize" data-act="sheet" data-key="full" aria-controls="content"></button>
+    </div>
+    <div id="sheetScroll">
+      <section id="filters">
+        <div class="search"><i data-lucide="search"></i><input id="search" type="search" enterkeyhint="search" autocomplete="off" aria-label="시설 검색" aria-controls="suggest" aria-expanded="false"><button id="clearQuery" data-act="clearQuery" hidden></button><kbd>/</kbd></div>
+        <div id="suggest" hidden></div>
+        <div id="chips"></div>
+        <div id="refine" hidden></div>
+      </section>
+      <div id="notice" role="status"></div>
+      <section id="content"></section>
+    </div>
   </aside>
   <section id="stage" aria-label="KAIST 지도">
     <div id="map"></div>

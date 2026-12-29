@@ -56,7 +56,10 @@ function shell(){
   $('search').setAttribute('aria-label',$('search').placeholder);
   $('search').value=state.q;
   $('filters').querySelector('.search').firstElementChild.outerHTML=icon('search')||'<span></span>';
-  $('grip').firstElementChild.setAttribute('aria-label',t('목록 크기 조절','Resize panel'));
+  $('clearQuery').innerHTML=icon('x');
+  $('clearQuery').setAttribute('aria-label',t('검색어 지우기','Clear search'));
+  $('clearQuery').hidden=!state.q;
+  sheetLabels();
   $('map').setAttribute('aria-label',t('캠퍼스 지도','Campus map'));
 }
 function chipBar(){
@@ -313,6 +316,7 @@ function updateUrl(push=false){
   if(location.hash!==hash)history[push?'pushState':'replaceState']({},'',location.pathname+location.search+hash);
 }
 function readUrl(){
+  setSheet('split',true);
   let hash;
   try{hash=decodeURIComponent(location.hash.slice(1))}catch{hash=''}
   const item=records.find(v=>v.id===hash),code=item?.b||(Object.hasOwn(buildings,hash)?hash:'');
@@ -325,24 +329,27 @@ function openBuilding(code,id=''){
   detailTrail.push({selected:state.selected,place:state.place,campus:state.campus,...viewPosition()});
   state.selected=code;
   if(state.campus!=='all'&&state.campus!==buildings[code].campus)state.campus=buildings[code].campus;state.place=id;
-  dismissDialog(false);updateUrl(true);render();
+  dismissDialog(false);updateUrl(true);setSheet('split',true);render();
   $('content').scrollTop=0;
   $('content').querySelector('.back button')?.focus({preventScroll:true});
-  document.body.classList.remove('fold','full');
 }
 function clearSelection(){state.selected='';state.place='';updateUrl()}
 function viewPosition(){
-  return {scroll:($('content').querySelector('.panel')||$('rows'))?.scrollTop||0,center:map?.getCenter(),zoom:map?.getZoom()};
+  return {sheet:sheetMode(),scroll:sheetMode()==='map'?foldedScroll:panelScroll()?.scrollTop||0,center:map?.getCenter(),zoom:map?.getZoom()};
 }
 function restorePosition(p){
   if(!p)return;
   if(p.center&&map)map.setView(p.center,p.zoom,{animate:false});
-  const panel=$('content').querySelector('.panel')||$('rows');
+  setSheet(p.sheet==='full'?'full':'split');
+  const panel=panelScroll();
   if(panel)panel.scrollTop=p.scroll;
 }
 const filtersOf=()=>Object.fromEntries(['campus','cats','when','and','q','radius','sort'].map(k=>[k,state[k]]));
 function navigateTab(view){
-  if(view===state.view&&!state.selected)return;
+  if(view===state.view&&!state.selected){
+    setSheet(sheetMode()==='map'?'split':sheetMode(),true);
+    return;
+  }
   if(['explore','saved'].includes(state.view)){
     const old=detailTrail[0];
     views[state.view]={filters:{...filtersOf(),campus:old?.campus||state.campus},position:old||viewPosition()};
@@ -358,8 +365,10 @@ function switchTab(view){
   detailTrail=[];currentVia=null;
   if(loading){request++;loading=false;geoMessage=''}
   clearSelection();state.view=view;state.filter=false;state.more=false;
-  document.body.classList.remove('fold','full');
+  const needsInput=view==='route'&&(!state.from||!state.to);
+  setSheet(view==='plan'||view==='today'||needsInput?'full':'split',true);
   render(true);
+  if(sheetLayout.matches&&view==='route'&&!needsInput)showResult(state.showStops?'stops':'trip');
 }
 function reset(campus='main'){
   request++;loading=false;geoMessage='';Object.assign(state,defaults(),{campus});
@@ -375,7 +384,11 @@ function locate(routing=false){
     if(id!==request)return;
     loading=false;geoMessage='';state.user=[coords.latitude,coords.longitude];state.accuracy=Math.round(coords.accuracy);
     state.gpsTime=Date.now();
-    if(routing){render(true);return}
+    if(routing){
+      render(true);
+      if(state.view==='route'&&sheetLayout.matches)showResult('trip');
+      return;
+    }
     state.radius=500;state.campus='all';switchTab('explore');
   },e=>{
     if(id!==request)return;
@@ -414,7 +427,10 @@ async function handleAction(action,k,b){
       if(['large','contrast'].includes(k))storage.set(k,state[k]);
       if(!state.codes&&!state.icons)state[k==='codes'?'icons':'codes']=true;
       shell();queuePins();(['large','contrast'].includes(k)?settings:layers)();break;
-    case 'sheet':if(performance.now()-lastDrag<400)break;document.body.classList.toggle('full');document.body.classList.remove('fold');break;
+    case 'sheet':setSheet(k?(sheetMode()===k?'split':k):(sheetMode()==='split'?'full':'split'));break;
+    case 'clearQuery':
+      state.q=$('search').value='';$('clearQuery').hidden=true;
+      listView(true);$('search').focus();closeSuggest();break;
     case 'tab':navigateTab(k);break;
     case 'campus':
       clearSelection();state.campus=k;state.q='';state.cats=[];state.when='';state.radius=0;state.and=false;
@@ -426,12 +442,12 @@ async function handleAction(action,k,b){
     case 'clearRecent':state.recent=[];storage.set('recent',[]);flash(t('기록 삭제 완료','Cleared'));break;
     case 'cat':case 'layerCat':
       toggleCategory(k);
-      if(action==='layerCat'){switchTab('explore');layers()}else render(true);break;
+      if(action==='layerCat'){switchTab('explore');layers()}else {render(true);resetPanel()}break;
     case 'and':state.and=!state.and;render(true);break;
-    case 'more':state.more=!state.more;if(state.more){state.filter=false}if(mobile())document.body.classList.toggle('full',state.more);chipBar();break;
+    case 'more':state.more=!state.more;if(state.more){state.filter=false}if(state.more)setSheet('full',true);chipBar();break;
     case 'open':state.when=state.when==='open'?'':'open';render(true);break;
     case 'clearWhen':state.when='';render(true);break;
-    case 'filter':state.filter=!state.filter;if(state.filter){state.more=false}if(mobile())document.body.classList.toggle('full',state.filter);chipBar();b.setAttribute('aria-pressed',state.filter);break;
+    case 'filter':state.filter=!state.filter;if(state.filter){state.more=false}if(state.filter)setSheet('full',true);chipBar();b.setAttribute('aria-pressed',state.filter);break;
     case 'vac':state.autoVac=false;state.vac=!state.vac;render();break;
     case 'all':state.campus='all';render(true);break;
     case 'save':
@@ -445,9 +461,9 @@ async function handleAction(action,k,b){
       if(previous){
         state.campus=previous.campus;state.selected=previous.selected;state.place=previous.place;updateUrl();
       }else clearSelection();
-      render(!previous);restorePosition(previous);
+      setSheet('split',true);render(!previous);restorePosition(previous);
       if(state.selected){$('content').querySelector('.back button')?.focus({preventScroll:true});break}
-      const target=Array.from($('content').querySelectorAll('button')).find(b=>b.dataset.key===old)||($('filters').hidden?$('nav').querySelector('[aria-pressed=true]'):$('search'));
+      const target=Array.from($('content').querySelectorAll('button')).find(b=>b.dataset.key===old)||$('nav').querySelector('[aria-pressed=true]');
       target.focus({preventScroll:true});closeSuggest();break;}
     case 'report':{
       const issue=new URL('https://github.com/h000n/kaist-campus-map/issues/new');
@@ -464,7 +480,10 @@ async function handleAction(action,k,b){
     case 'from':case 'to':state.showStops=false;state[action]=k;switchTab('route');break;
     case 'gpsTo':state.from='gps';state.to=k;state.showStops=false;if(Date.now()-state.gpsTime>120000)state.user=null;switchTab('route');if(!state.user)locate(true);break;
     case 'swap':[state.from,state.to]=[state.to,state.from];routeForm();break;
-    case 'go':document.body.classList.remove('full');if([state.from,state.to].includes('gps')&&Date.now()-state.gpsTime>120000)locate(true);else directions();break;
+    case 'go':
+      if([state.from,state.to].includes('gps')&&Date.now()-state.gpsTime>120000)locate(true);
+      else {directions();if(sheetLayout.matches&&pointOf(state.from)&&pointOf(state.to))showResult('trip')}
+      break;
     case 'now':state.breakStart=null;routeForm();break;
     case 'free':freeTime();$('stops').scrollIntoView({block:'nearest'});break;
     case 'resolve':{
@@ -496,7 +515,7 @@ async function handleAction(action,k,b){
     case 'rain':state.mode='rain';flash(t('길찾기에 지붕 우선 적용','Covered paths preferred'));break;
     case 'door':{
       const d=entrances[state.selected][Number(k)];
-      if(d&&map){map.setView(d.point,19);flash(t('출입구 ','Entrance ')+(+k+1))}break;
+      if(d&&map){setSheet();map.setView(d.point,19);flash(t('출입구 ','Entrance ')+(+k+1))}break;
     }
     case 'note':{
       state.notes[k]=Object.fromEntries(['power','seats','memo'].map(id=>[id,$(id).value.trim()]));
@@ -516,12 +535,12 @@ async function handleAction(action,k,b){
     case 'refreshGPS':locate(true);break;
     case 'via':{
       const v=state.stops[+k];if(!v)break;
-      document.body.classList.remove('full');currentVia=v;
+      setSheet();currentVia=v;
       showPath([pointOf(state.from),pointOf(v.x.b),pointOf(state.to)],[v.first,v.second]);break;
     }
     case 'restorePlan':state.plan=previousPlan;previousPlan='';planResult=true;planForm();break;
     case 'example':previewPlan('09:00–10:15 E11\n10:18–11:45 E6\n12:00–13:00 N11\n13:00–14:15 E3-1');break;
-    case 'run':document.body.classList.remove('full');planResult=true;planForm();$('steps').scrollIntoView({block:'nearest'});break;
+    case 'run':planResult=true;planForm();showResult('steps');break;
     case 'tour':tour();break;
     case 'tourPlan':state.campus='main';previewPlan(k.split(' ').map(titleOf).join('\n'));break;
     case 'locate':
@@ -547,7 +566,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{
   const {id,value}=e.target;
   if(id==='search'){
-    state.q=value;listView(true);suggestions();
+    state.q=value;$('clearQuery').hidden=!value;listView(true);suggestions();
   }else if(id==='schedule'){state.plan=value;planResult=null;$('days').replaceChildren();$('steps').replaceChildren();showMap([])}
   else if(id==='duration'){
     state.duration=Number(value);state.showStops=false;$('stops').replaceChildren();
@@ -571,11 +590,18 @@ document.addEventListener('change',async e=>{
   if(id==='task'){state.showStops=false;if(currentVia){currentVia=null;directions()}$('stops').replaceChildren();return}
   render(true);$(id)?.focus();
 });
-$('search').onfocus=suggestions;
+$('search').onfocus=()=>{setSheet('full',true);suggestions()};
 document.addEventListener('focusin',e=>{if(!e.target.closest('#suggest,.search'))closeSuggest()});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(state.theme==='auto'){shell();changeBase()}});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){e.preventDefault();closeSuggest();dismissDialog();return}
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Escape'){
+    e.preventDefault();
+    if(!$('popup').hidden)dismissDialog();
+    else if(!$('suggest').hidden){$('search').focus();closeSuggest()}
+    else if(sheetLayout.matches){if(e.target===$('search'))e.target.blur();setSheet()}
+    return;
+  }
   if(!$('popup').hidden){
     if(e.key==='Tab'){
       const items=[...$('popup').querySelectorAll('a[href],button,select,input,textarea')].filter(el=>!el.disabled);
@@ -584,20 +610,120 @@ document.addEventListener('keydown',e=>{
     }
     return;
   }
-  if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();if($('filters').hidden)switchTab('explore');$('search').focus()}
-  if(e.target===$('search')&&e.key==='Enter'){remember();closeSuggest();if(lastItems.length)showMap(lastItems,'',true)}
+  if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();if($('filters').hidden)switchTab('explore');setSheet('full',true);$('search').focus()}
+  if(e.target===$('search')&&e.key==='Enter'){
+    e.preventDefault();remember();closeSuggest();
+    if(sheetLayout.matches||narrowLandscape.matches){
+      e.target.blur();syncViewport();setSheet(lastItems.length?'split':'full',true);
+    }
+    if(lastItems.length)showMap(lastItems,'',true);
+  }
   if(e.target===$('search')&&e.key==='ArrowDown'&&!$('suggest').hidden){e.preventDefault();$('suggest').firstElementChild?.focus()}
 });
-let swipe,lastDrag=-1000;
-$('grip').onpointerdown=e=>{swipe=e.clientY;e.target.setPointerCapture(e.pointerId)};
-$('grip').onpointerup=e=>{
-  const delta=e.clientY-swipe;
-  if(Math.abs(delta)<26)return;
-  lastDrag=performance.now();
-  const wasFull=document.body.classList.contains('full'),wasFold=document.body.classList.contains('fold');
-  document.body.classList.toggle('full',delta<0&&!wasFold);
-  document.body.classList.toggle('fold',delta>0&&!wasFull&&!state.selected&&['explore','saved'].includes(state.view));
+// Keep the same controls and the same scroll container when the sheet resizes.
+const sheetLayout=matchMedia('(max-width:760px) and (min-height:521px),(max-width:760px) and (orientation:portrait),(max-width:559px)');
+const narrowLandscape=matchMedia('(max-height:520px) and (min-width:560px) and (max-width:1030px) and (orientation:landscape)');
+const sheetMode=()=>document.body.dataset.sheet||'split';
+function panelScroll(){
+  if(sheetLayout.matches)return $('sheetScroll');
+  if(narrowLandscape.matches)return $('panel');
+  return $('content').querySelector('.panel')||$('rows');
+}
+let foldedScroll=0,drag=null;
+function sheetLabels(){
+  const mode=sheetMode(),split=t('함께 보기','Split view');
+  const title=state.selected?t('상세','Details'):state.view==='route'?t('경로','Route'):state.view==='plan'?t('일정','Plan'):state.view==='today'?t('오늘','Today'):t('목록','List');
+  $('mapSize').innerHTML=icon(mode==='map'?'rows-2':'map')+(mode==='map'?split:t('지도 크게','Full map'));
+  $('panelSize').innerHTML=mode==='full'?split+icon('chevron-down'):title+t(' 크게',' view')+icon('chevron-up');
+  $('handle').setAttribute('aria-label',mode==='split'?t('패널 펼치기','Expand panel'):t('분할 화면 복원','Restore split view'));
+  $('handle').setAttribute('aria-expanded',String(mode==='full'));
+}
+function setSheet(mode='split',top=false){
+  if(!sheetLayout.matches){
+    if(top&&narrowLandscape.matches)resetPanel();
+    return;
+  }
+  const panel=$('sheetScroll'),before=sheetMode();
+  if(before!=='map'&&mode==='map')foldedScroll=panel.scrollTop;
+  if(mode!=='full'&&(state.filter||state.more)){
+    state.filter=state.more=false;
+    chipBar();
+    $('content').querySelector('[data-act="filter"]')?.setAttribute('aria-pressed',String(!!state.when||state.and));
+  }
+  document.body.dataset.sheet=mode;
+  sheetLabels();
+  if(top)panel.scrollTop=0;
+  else if(before==='map'&&mode!=='map')panel.scrollTop=foldedScroll;
+  if(before!==mode)map?.invalidateSize({animate:false});
+}
+function resetPanel(){
+  if(sheetLayout.matches||narrowLandscape.matches)panelScroll().scrollTop=0;
+}
+function showResult(id){
+  const el=$(id);
+  if(!el||!el.textContent)return;
+  if(!sheetLayout.matches){el.scrollIntoView({block:'nearest'});return}
+  setSheet();
+  const panel=$('sheetScroll');
+  panel.scrollTop+=el.getBoundingClientRect().top-panel.getBoundingClientRect().top;
+}
+function endDrag(){
+  drag=null;
+  document.body.classList.remove('dragging');
+  document.body.style.removeProperty('--drag-height');
+}
+const grip=$('grip');
+grip.onpointerdown=e=>{
+  if(!sheetLayout.matches||e.button!==0||!e.isPrimary||drag)return;
+  grip.onclick=null;
+  const target=e.target.closest('button')||grip;
+  target.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,y:e.clientY,height:$('panel').offsetHeight,mode:sheetMode()};
 };
+grip.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.abs(dy)<8)return;
+  drag.moved=true;
+  document.body.style.setProperty('--drag-height',drag.height-dy+'px');
+  document.body.classList.add('dragging');
+};
+grip.onpointerup=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const {mode,y,moved}=drag,dy=e.clientY-y;
+  endDrag();
+  if(!moved&&Math.abs(dy)<8)return;
+  // A synthetic click can follow pointerup. Do not swallow keyboard activation.
+  grip.onclick=event=>{if(event.detail){event.preventDefault();event.stopPropagation()}grip.onclick=null};
+  if(Math.abs(dy)<26)return;
+  const modes=['map','split','full'];
+  closeSuggest();
+  setSheet(modes[modes.indexOf(mode)-Math.sign(dy)]||mode);
+};
+grip.onpointercancel=grip.onlostpointercapture=e=>{if(drag?.id===e.pointerId)endDrag()};
+sheetLayout.addEventListener('change',()=>{
+  endDrag();
+  delete document.body.dataset.sheet;
+  if(sheetLayout.matches&&(state.filter||state.more))setSheet('full');
+  else sheetLabels();
+  resetPanel();syncViewport();
+});
+function syncViewport(){
+  const v=window.visualViewport;
+  if(!v)return;
+  const active=document.activeElement;
+  const keyboard=(sheetLayout.matches||narrowLandscape.matches)&&v.scale===1&&active?.matches('textarea,input:not([type=file])')&&window.innerHeight-v.height>90;
+  document.body.classList.toggle('typing',!!keyboard);
+  const style=document.body.style;
+  if(keyboard){
+    style.setProperty('--keyboard',Math.max(0,window.innerHeight-v.height-v.offsetTop)+'px');
+    style.setProperty('--visible-height',v.height+'px');
+    style.setProperty('--suggest-height',Math.max(80,v.height-164)+'px');
+    active.scrollIntoView({block:'nearest'});
+  }else for(const key of ['--keyboard','--visible-height','--suggest-height'])style.removeProperty(key);
+}
+window.visualViewport?.addEventListener('resize',syncViewport);
+document.addEventListener('focusout',()=>{if(document.body.classList.contains('typing'))requestAnimationFrame(syncViewport)});
 window.addEventListener('hashchange',readUrl);
 initMap();shell();changeBase();readUrl();if(!state.selected)homeMap();
 function refreshClock(){
@@ -623,10 +749,10 @@ function refreshClock(){
   }
   if($('content').contains(document.activeElement))return;
   if(state.view==='today'){
-    const y=$('content').querySelector('.panel').scrollTop;todayView();$('content').querySelector('.panel').scrollTop=y;
+    const y=panelScroll().scrollTop;todayView();panelScroll().scrollTop=y;
   }
   if(['explore','saved'].includes(state.view)){
-    const y=$('rows')?.scrollTop;listView(false);$('rows').scrollTop=y||0;
+    const y=panelScroll()?.scrollTop;listView(false);panelScroll().scrollTop=y||0;
   }
 }
 setInterval(refreshClock,60000);

@@ -68,5 +68,61 @@ window.addEventListener('load',async()=>{
     if(!el('stops').textContent)return false;
     fill('duration','5');return !el('stops').textContent;
   });
+  const frame=document.querySelector('iframe'),win=frame.contentWindow;
+  const rect=id=>el(id).getBoundingClientRect();
+  const visible=id=>el(id).getClientRects().length>0&&win.getComputedStyle(el(id)).visibility==='visible';
+  const fits=()=>['panel','sheetScroll'].every(id=>el(id).scrollWidth<=el(id).clientWidth+1);
+  const scroller=el('sheetScroll');
+  const resize=async(width,height)=>{
+    frame.width=width;frame.height=height;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  };
+  await check('320px 화면에서 하단 탭 및 지도 출처 노출',async()=>{
+    await resize(320,568);
+    click('tab','explore');click('reset');
+    const credit=app.querySelector('.leaflet-control-attribution').getBoundingClientRect();
+    if(Math.abs(rect('nav').bottom-win.innerHeight)>1||rect('panel').bottom>rect('nav').top+1)throw Error('하단 탭 위치');
+    if(credit.bottom>rect('panel').top+1)throw Error('출처 잘림');
+    return fits()&&rect('grip').height>=43.9&&rect('search').height>=43.9;
+  });
+  await check('지도와 목록 전환 후 스크롤 위치 복원',()=>{
+    scroller.scrollTop=265;
+    const previous=scroller.scrollTop;
+    if(previous<260)throw Error('목록 스크롤 불가');
+    el('mapSize').click();
+    if(visible('search')||!visible('stage'))return false;
+    el('mapSize').click();
+    if(Math.abs(scroller.scrollTop-previous)>1)throw Error('지도에서 복귀');
+    el('panelSize').click();
+    if(visible('stage')||!visible('search'))return false;
+    el('panelSize').click();
+    return visible('stage')&&Math.abs(scroller.scrollTop-previous)<=1;
+  });
+  await check('접힌 지도에서 검색 단축키, 한글 조합, 지우기',()=>{
+    el('mapSize').click();
+    app.body.dispatchEvent(new KeyboardEvent('keydown',{key:'/',bubbles:true}));
+    fill('search','E11');
+    el('search').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}));
+    if(app.activeElement!==el('search')||visible('stage')||!visible('suggest')||!visible('clearQuery'))return false;
+    click('clearQuery');
+    return !visible('clearQuery')&&!visible('suggest')&&el('search').value===''&&app.activeElement===el('search');
+  });
+  await check('경로 입력과 실행 후 지도 및 결과가 한 화면에 표시',()=>{
+    click('tab','route');
+    for(const [id,value] of [['from','E11'],['to','E9']]){
+      el(id).value=value;el(id).dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    click('go');
+    return fits()&&visible('stage')&&rect('trip').top>=rect('grip').bottom-1
+      &&rect('trip').top<rect('nav').top&&!!el('trip').textContent;
+  });
+  await check('일정 입력 중 지도 확대 및 화면 회전',async()=>{
+    click('tab','plan');fill('schedule','10:00 E11');
+    el('mapSize').click();
+    await resize(667,375);
+    if(!fits()||visible('grip')||!visible('schedule')||rect('panel').right>rect('stage').left+1)return false;
+    await resize(390,844);
+    return fits()&&visible('schedule')&&visible('grip')&&el('schedule').value==='10:00 E11';
+  });
   document.querySelector('output').textContent=count+'개 중 '+(count-failed)+'개 통과';
 });
