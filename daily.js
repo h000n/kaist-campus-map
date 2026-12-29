@@ -7,7 +7,7 @@ function comparison(){
   if(!items.length)return;
   const start=state.compareStart??(state.from|| (state.user?'gps':''));
   const now=kst();
-  const head='<tr><th>'+t('시설','Place')+'</th>'+items.map(x=>'<th>'+btn('place',nameOf(x),'',x.id)+'<br>'+x.b+ib('compare',t('제외','Remove'),'x',x.id)+'</th>').join('')+'</tr>';
+  const head='<tr><th>'+t('시설','Place')+'</th>'+items.map(x=>'<th>'+btn('place',nameOf(x),'',x.id)+'<br>'+esc(buildings[x.b].campus==='munji'?titleOf(x.b):x.b)+ib('compare',t('제외','Remove'),'x',x.id)+'</th>').join('')+'</tr>';
   const row=(title,values)=>'<tr><th>'+title+'</th>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
   const unknown=t('미확인','Unknown');
   const info=items.map(x=>opening(x,now,state.vac,state.override));

@@ -53,7 +53,7 @@ const records = [
   {"id":"W4-nadl-store","b":"W4","type":"매점","ko":"나들/여울관 매점","en":"Nadl Store","location":"","phone":"042-350-4989","schedule":{"weekday":"0000-2400","sat":"0000-2400","sun":"0000-2400","holiday":"0000-2400"},"staff":"","reviewed":"2026-12-28"},
   {"id":"W4-3-dasom-store","b":"W4-3","type":"매점","ko":"희망/다솜관 매점","en":"Dasom Store","location":"","phone":"","schedule":{"weekday":"0000-2400","sat":"0000-2400","sun":"0000-2400","holiday":"0000-2400"},"staff":"1800-0100","reviewed":"2026-12-28"},
   {"id":"W6-mir-store","b":"W6","type":"매점","ko":"미르/나래관 매점","en":"Mir Store","location":"","phone":"042-350-4989","schedule":{"weekday":"0000-2400","sat":"0000-2400","sun":"0000-2400","holiday":"0000-2400"},"staff":"","reviewed":"2026-12-28"},
-  {"id":"MJF-emart24-munji","b":"MJF","type":"매점","ko":"이마트24 카이스트 문지점","en":"Emart24 Munji","location":"학부동(F) 1층","phone":"042-350-6716","schedule":{"weekday":"0000-2400","sat":"0000-2400","sun":"0000-2400","holiday":"0000-2400"},"staff":"0800-1900","reviewed":"2026-12-28"},
+  {"id":"MJF-emart24-munji","b":"MJF","type":"매점","ko":"이마트24 카이스트 문지점","en":"Emart24 Munji","location":"1층","phone":"042-350-6716","schedule":{"weekday":"0000-2400","sat":"0000-2400","sun":"0000-2400","holiday":"0000-2400"},"staff":"0800-1900","reviewed":"2026-12-28"},
   {"id":"HW-emart24-hwaam","b":"HW","type":"매점","ko":"이마트24 카이스트 화암점","en":"Emart24 Hwaam","location":"식당동 1층","phone":"042-350-6716","schedule":{"weekday":"0000-2400","sat":"0000-2400","sun":"0000-2400","holiday":"0000-2400"},"staff":"","reviewed":"2026-12-28"},
   {"id":"E9-ob-print","b":"E9","type":"인쇄","ko":"오비기획","en":"OB Print","location":"4층","phone":"042-350-2160","schedule":{"weekday":"0900-1800","sat":"","sun":"","holiday":""},"reviewed":"2026-12-28"},
   {"id":"N10-ob-print","b":"N10","type":"인쇄","ko":"오비기획","en":"OB Print","location":"1층","phone":"042-350-2180","schedule":{"weekday":"0900-1800","sat":"","sun":"","holiday":""},"reviewed":"2026-12-28"},
@@ -67,7 +67,7 @@ const records = [
   {"id":"E3-pascucci","b":"E3","type":"카페","ko":"파스쿠찌","en":"Pascucci","location":"1층","phone":"042-863-8497","schedule":{"weekday":"0800-2300","sat":"0800-2300","sun":"0800-2300","holiday":"0800-2300"},"reviewed":"2026-12-28"},
   {"id":"N1-tom-n-toms","b":"N1","type":"카페","ko":"탐앤탐스","en":"Tom N Toms","location":"2층","phone":"042-350-0871","schedule":{"weekday":"0700-2200","sat":"1000-2100","sun":"1000-2100","holiday":"1000-1700","vac":{"weekday":"1000-2100"}},"note":"커피 · 프레즐 · 피자","reviewed":"2026-12-28"},
   {"id":"N13-1-book-cafe-angelinus","b":"N13-1","type":"카페","ko":"북카페 엔젤리너스","en":"Book Cafe Angelinus","location":"2층","phone":"042-350-0856","schedule":{"weekday":"0730-2400","sat":"0900-2300","sun":"0900-2300","holiday":"0900-2300","vac":{"weekday":"0800-2300","sat":"0900-2200","sun":"0900-2200","holiday":"0900-2200"}},"reviewed":"2026-12-28"},
-  {"id":"MJF-ediya-munji","b":"MJF","type":"카페","ko":"이디야 문지점","en":"Ediya Munji","location":"학부동(F) 1층","phone":"042-350-6719","schedule":{"weekday":"0700-1900","sat":"","sun":"","holiday":""},"reviewed":"2026-12-28"},
+  {"id":"MJF-ediya-munji","b":"MJF","type":"카페","ko":"이디야 문지점","en":"Ediya Munji","location":"1층","phone":"042-350-6719","schedule":{"weekday":"0700-1900","sat":"","sun":"","holiday":""},"reviewed":"2026-12-28"},
   {"id":"W2-dddn-pizza","b":"W2","type":"베이커리","ko":"대덕동네 피자","en":"DDDN Pizza","location":"1층","phone":"042-350-4787","schedule":{"weekday":"1130-1300 1700-1800","sat":"","sun":"","holiday":""},"reviewed":"2026-12-28"},
   {"id":"E16-subway","b":"E16","type":"베이커리","ko":"써브웨이","en":"Subway","location":"","phone":"042-863-7001","schedule":null,"check":true,"note":"공식 목록에서 영업 여부 재확인 필요","reviewed":"2026-12-28"},
   {"id":"N12-pulbitmaru","b":"N12","type":"베이커리","ko":"풀빛마루","en":"Pulbitmaru","location":"1층","phone":"042-350-0365","note":"할랄 메뉴 · 평일 18:30 주문 마감","schedule":{"weekday":"0820-1845","sat":"1120-1500 1600-1830","sun":"","holiday":""},"reviewed":"2026-12-28"},
@@ -100,6 +100,12 @@ function addPlace(b,type,ko,en,location='',source=guide,tag=''){
   records.push({b,type,ko,en,location,source,id:b+'-'+en.toLowerCase().replace(/[^a-z0-9]+/g,'-'),tag});
 }
 const osm='https://www.openstreetmap.org/';
+const munjiGuide='https://www.kaist.ac.kr/_prog/download/?file_id=jpfl9b6lkc3xtxfv2h92zyje2n40oh';
+for(const [k,b] of Object.entries(buildings)){
+  if(!b.number||b.campus!=='munji')continue;
+  const type=({MJ1:'기타',MJA:'기타',MJ3:'운동',MJ4:'식당',MJ5:'생활관'})[k]||'학업';
+  addPlace(k,type,b.ko,b.en,'',munjiGuide,({MJ3:'실내체육관 gym',MJ8:'모빌리티홀 Mobility Hall',MJL:'슈펙스홀 SUPEX'})[k]);
+}
 for(const code of ['N14','N16','N17','N18','N20','N21','W3','W4','W4-2','W4-3','W4-4','W6','E8','HW'])
   addPlace(code,'생활관',buildings[code].ko,buildings[code].en,'',osm,'기숙사 dorm');
 for(const code of ['E11','E3-1','E3-2','E3-5','W1-1','W1-2','W1-3','E6-1','E6-2','E6-3','E6-4','N7-1','N7-2','N25','E14','N4','S9'])

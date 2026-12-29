@@ -31,6 +31,27 @@ test('건물 코드 정확 검색, 공백, 한영 별칭, 목적',()=>{
   assert.equal(search('no such place 0123').length,0);
   const fav=records[1];assert.equal(filtered(records,{fav:[fav.id]}).items[0].id,fav.id);
 });
+test('문지캠퍼스 동 표기와 강의실 검색 및 일정 인식',()=>{
+  const points=new Set();
+  for(const [letter,name,code] of [['A','행정동','MJA'],['L','강의동','MJL'],['R','연구동','MJR'],['F','학부동','MJF']]){
+    const b=buildings[code];
+    points.add(b.point.join(','));
+    assert.equal(b.ko,name);
+    assert.equal(b.wing,letter);
+    for(const q of [letter,letter.toLowerCase()+'동',name,'문지캠 '+letter+'동 '+name,b.number,letter+'602',b.en]){
+      const items=filtered(records,{q}).items;
+      assert.ok(items.length&&items.every(x=>x.b===code),q);
+    }
+    const row=parsePlan('09:30 '+letter+'602')[0];
+    assert.equal(row.code,code);assert.equal(row.room,'602');
+    assert.equal(parsePlan('문지캠퍼스 '+name)[0].code,code);
+  }
+  assert.equal(points.size,4);
+  assert.equal(parsePlan('문지 진리관')[0].code,'MJ2');
+  assert.equal(parsePlan('진리관','main')[0].code,'N18');
+  assert.ok(filtered(records,{q:'F동',cats:['카페']}).items.some(x=>x.id==='MJF-ediya-munji'));
+  assert.equal(parsePlan('학부동(F)')[0].code,'MJF');
+});
 test('동일 건물에 여러 목적이 있는지 확인',()=>{
   for(const [cats,key] of [[['카페','인쇄'],'E9'],[['식당','ATM','매점'],'W2']]){
     const {items}=filtered(records,{cats,and:true});
@@ -176,7 +197,8 @@ test('같은 캠퍼스의 전 지점 쌍, 불확실한 지점, 출입구와 선�
       assert.ok(l.gap<=190);
     }
   }
-  assert.equal(pairs,2565);assert.equal(unknown,5);
+  // Munji now has 16 independent points, including the previously co-located faculty wing.
+  assert.equal(pairs,2679);assert.equal(unknown,4);
   assert.equal(between('E3-1','E3-2').uncertain,true);
   assert.ok(between('E11','E9').doors.every(Boolean));
   assert.equal(between('E11','N11','steps').stairs,0);

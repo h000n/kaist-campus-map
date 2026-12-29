@@ -31,7 +31,17 @@ const unit=(n)=>n+t('곳',' places');
 const locationText=x=>t(x.location||'',(x.location||'').replace(/(\d+)층/g,'$1F').replace('지하','B1').replace('본관','Main building').replace('식당동','Dining hall').replace('우리은행 점내','Inside Woori Bank').replace('복지후생관','Student Union').replace('학부동','Faculty wing').replace('화암 기숙사','Hwaam Dorm').replace('세종A관','Sejong A').replace('나들관','Nadl Hall').replace('오리연못 방향','Duck Pond side').replace('태울관 옆','Next to Taeul Hall').replace('북서쪽 잔디','NW lawn').replace('대강당 건너편 · 위치 추정','Across from Auditorium · approximate').replace('뒤편','Rear').replace('인근 정류장 · 위치 추정','Approximate stop').replace('2022 조사 · 현장 확인 필요','2022 survey · verify access'));
 const campusName=c=>c==='all'?t('전체','All'):nameOf(campuses[c]);
 const pointOf=code=>code==='gps'?state.user:buildings[code]?.point;
-const titleOf=code=>code==='gps'?t('내 위치','My location'):code+' '+nameOf(buildings[code]);
+function displayCode(code){
+  const b=buildings[code];
+  if(b?.campus!=='munji')return code;
+  return b.wing?b.wing+t('동',''):b.number||'';
+}
+const titleOf=code=>code==='gps'?t('내 위치','My location'):[displayCode(code),nameOf(buildings[code])].filter(Boolean).join(' ');
+function placeLabel(x){
+  if(x.source===munjiGuide)return titleOf(x.b);
+  const place=buildings[x.b].campus==='munji'?titleOf(x.b):x.b;
+  return nameOf(x)===place?place:nameOf(x)+' · '+place;
+}
 let focusReturn,detailTrail=[],views={},shownCampus='',currentVia=null;
 let toastTimer,request=0,loading=false,lastItems=[],geoMessage='',planResult=null,previousPlan='';
 function flash(text){
@@ -50,6 +60,7 @@ function shell(){
   $('camp').innerHTML=['main','munji','hwa','seoul'].map(k=>btn('campus',k==='main'?t('본원','Main'):campusName(k),'',k,'',state.campus===k)).join('');
   $('tools').innerHTML=btn('layers',t('레이어','Layers'),'layers')+ib('home',t('캠퍼스 전체 보기','Campus overview'),'scan');
   $('controls').innerHTML=ib('locate',t('내 위치 찾기','Locate me'),'locate-fixed','',state.user?'on':'')+'<div>'+ib('zoom','Zoom in','plus','1')+ib('zoom','Zoom out','minus','-1')+'</div>';
+  $('guide').hidden=state.campus==='munji';
   $('guide').innerHTML='<button data-act="tour"><img src="duck.svg" alt="">'+t('캠퍼스 투어','Campus tour')+icon('chevron-right')+'</button>';
   $('compareBar').innerHTML=state.compare.length?btn('matrix',t('비교 ','Compare ')+state.compare.length,'columns-2','','primary'):'';
   $('search').placeholder=t('시설명, 건물 번호, 학과 검색','Search places, buildings, departments');
@@ -89,20 +100,28 @@ function badge(type){
 }
 function bookmark(x){
   const on=state.fav.includes(x.id);
-  return btn('save',nameOf(x)+' '+x.b+' '+t('저장','Save'),'bookmark',x.id,'save',on,true);
+  return btn('save',placeLabel(x)+' '+t('저장','Save'),'bookmark',x.id,'save',on,true);
 }
 function card(x,compact=false){
   const b=buildings[x.b],info=x.info||opening(x,kst(),state.vac,state.override);
-  const desc=[x.campus!==state.campus?campusName(x.campus):'',x.b,compact||nameOf(b)===nameOf(x)?'':nameOf(b),locationText(x)].filter(Boolean).join(' · ');
-  return '<article class="card"><button data-act="place" data-key="'+x.id+'">'+badge(x.type)+'<span class="desc"><strong>'+esc(nameOf(x))+'</strong><span>'+esc(desc)+'</span><span>'+
+  const building=x.source===munjiGuide;
+  const heading=building?titleOf(x.b):nameOf(x);
+  const location=locationText(x);
+  const desc=[x.campus!==state.campus&&!building?campusName(x.campus):'',
+    building?(b.wing?t('문지 대학본관 ','Munji Main Building ')+b.number:t('문지캠퍼스','Munji campus')):
+    b.campus==='munji'?(nameOf(x)===titleOf(x.b)?'':titleOf(x.b)):
+    [x.b,compact||nameOf(b)===nameOf(x)?'':nameOf(b)].filter(Boolean).join(' · '),
+    location===nameOf(b)||x.location===b.ko?'':location].filter(Boolean).join(' · ');
+  return '<article class="card"><button data-act="place" data-key="'+x.id+'">'+badge(x.type)+'<span class="desc"><strong>'+esc(heading)+'</strong><span>'+esc(desc)+'</span><span>'+
     (x.source?'<small>'+cat(x.type)+'</small>':status(info))+(b.approx?' · '+t('근사 위치','Approx.'):'')+(x.meters!=null?' · '+(b.approx?'≈ ':'')+distance(x.meters):'')+'</span></span></button><div class="sideActions">'+bookmark(x)+compareButton(x)+'</div></article>';
 }
 function suggestions(){
   const box=$('suggest'),q=state.q.trim();
   const inScope=x=>lastItems.some(r=>r.b===x.code);
   const order=k=>norm(k)===norm(q)?0:norm(k).startsWith(norm(q))?1:2;
-  const keys=q?Object.keys(buildings).filter(k=>inScope(buildings[k])&&norm([k,buildings[k].en,buildings[k].ko,aliases[k]].join(' ')).includes(norm(q))).sort((a,b)=>order(a)-order(b)).slice(0,4):[];
-  box.innerHTML=q?keys.map(k=>btn('building',titleOf(k),'building-2',k)).join('')+lastItems.slice(0,3).map(x=>btn('place',nameOf(x)+' · '+x.b,'map-pin',x.id)).join(''):
+  const wing=munjiWingFor(q);
+  const keys=wing?(inScope(buildings[wing.code])?[wing.code]:[]):q?Object.keys(buildings).filter(k=>inScope(buildings[k])&&norm([k,buildings[k].en,buildings[k].ko,aliases[k]].join(' ')).includes(norm(q))).sort((a,b)=>order(a)-order(b)).slice(0,4):[];
+  box.innerHTML=q?keys.map(k=>btn('building',titleOf(k),'building-2',k)).join('')+lastItems.filter(x=>x.source!==munjiGuide||!keys.includes(x.b)).slice(0,3).map(x=>btn('place',placeLabel(x),'map-pin',x.id)).join(''):
     state.recent.map(v=>btn('recent',v,'history',v)).join('')+(state.recent.length?btn('clearRecent',t('기록 지우기','Clear history'),'trash-2'):'');
   box.hidden=!box.innerHTML;
   $('search').setAttribute('aria-expanded',String(!box.hidden));
@@ -133,6 +152,10 @@ function listView(fit){
   }
   shownCampus=items.length&&(scope===records||state.campus==='all')?items[0].campus:state.campus;
   lastItems=items;
+  if(shownCampus==='munji'&&!state.user&&state.view==='explore'){
+    const rank=x=>x.source===munjiGuide?(buildings[x.b].wing?0:1):2;
+    items.sort((a,b)=>rank(a)-rank(b));
+  }
   const n=groupBy(items,x=>x.b).size;
   for(const el of $('camp').children)el.setAttribute('aria-pressed',String(el.dataset.key===shownCampus));
   const list=state.and&&state.cats.length>1?[...groupBy(items,x=>x.b)].map(([k,g])=>btn('building',titleOf(k),'building-2',k,'groupTitle')+g.map(x=>card(x,true)).join('')).join(''):items.map(x=>card(x)).join('');
@@ -190,12 +213,15 @@ function scheduleTable(x){
 }
 function details(){
   const b=buildings[state.selected],x=records.find(v=>v.id===state.place),all=directory.get(b.code)||[];
-  const list=all.filter(v=>v!==x).sort((a,b)=>floor(a)-floor(b));
+  const list=all.filter(v=>v!==x&&v.source!==munjiGuide).sort((a,b)=>floor(a)-floor(b));
   function floor(v){return v.location==='지하'?-1:Number(v.location?.match(/^(\d+)층/)?.[1]||99)}
+  const buildingName=b.campus==='munji'?titleOf(b.code):nameOf(b);
+  const floorText=locationText(x||{});
+  const buildingLink=[buildingName,floorText!==nameOf(b)&&x?.location!==b.ko?floorText:''].filter(Boolean).join(' · ');
   const rows=[...groupBy(list,floor)].map(([n,g])=>'<h4>'+(n===99?t('기타 위치 · 층 미확인','Other locations'):n===-1?'B1':n+'F')+'</h4>'+g.map(y=>card(y,true)).join('')).join('');
   $('content').innerHTML=backBar(x?cat(x.type):t('건물 안내','Building'))+'<div class="panel">'+
-    '<span class="eyebrow">'+esc(campusName(b.campus))+' / '+b.code+'</span><div class="line"><h1>'+esc(nameOf(x||b))+'</h1>'+(x?compareButton(x)+bookmark(x):'')+'</div>'+
-    (x?btn('building',nameOf(b)+' · '+locationText(x),'building-2',b.code,'groupTitle')+'<span id="detailStatus">'+status(opening(x,kst(),state.vac,state.override))+'</span>':'<p>'+b.en+' · '+unit(all.length)+'</p>')+
+    '<span class="eyebrow">'+esc([campusName(b.campus),b.number||displayCode(b.code)].filter(Boolean).join(' / '))+'</span><div class="line"><h1>'+esc(b.campus==='munji'&&(!x||x.source===munjiGuide)?titleOf(b.code):nameOf(x||b))+'</h1>'+(x?compareButton(x)+bookmark(x):'')+'</div>'+
+    (x&&x.source!==munjiGuide?btn('building',buildingLink,'building-2',b.code,'groupTitle')+'<span id="detailStatus">'+status(opening(x,kst(),state.vac,state.override))+'</span>':'<p>'+t(b.en,b.ko)+(b.wing?' · '+t('대학본관','Main Building'):'')+(list.length?' · '+unit(list.length):'')+'</p>')+
     '<div class="actions">'+btn('from',t('출발','From'),'navigation',b.code)+btn('to',t('도착','To'),'map-pin',b.code,'primary')+btn('gpsTo',t('내 위치에서','My location'),'locate-fixed',b.code)+'</div>'+
     '<small>'+t('위치 · ','Location · ')+(b.approx?t('근사 위치','Approximate'):t('건물 대표점','Building reference'))+'</small>'+
     ((entrances[b.code]||[]).length?'<details><summary>'+t('지도에 등록된 출입구 ','Mapped entrances ')+entrances[b.code].length+'</summary><small>'+t('OSM 기준 · 통행 및 경사 현장 확인','OSM · access unverified')+'</small>'+
@@ -205,7 +231,7 @@ function details(){
     (x?'<p>'+esc([features[x.ko]?.[t(0,1)],x.id.startsWith('food-')?x.tag:'',t(x.note,englishNotes[x.ko])].filter(Boolean).join(' · '))+'</p>'+(x.phone?'<a href="tel:'+x.phone+'">'+icon('phone')+x.phone+'</a>':'')+scheduleTable(x)+
     '<div class="actions">'+link(official(x),x.menu?t('오늘의 식단','Today’s menu'):t('자료 출처','Source'))+btn('report',t('오류 제보','Report'),'flag')+'</div><small>'+
     (x.reviewed?t('KAIST 공식 자료 대조 ','KAIST sources checked ')+x.reviewed:t('참고 자료 · 현장 미확인','Directory · not field verified'))+'</small>':'')+
-    '<div class="actions">'+external(b.code)+'</div><h3>'+t('이곳의 시설','Also here')+' · '+list.length+'</h3>'+rows+'</div>';
+    '<div class="actions">'+external(b.code)+'</div>'+(list.length?'<h3>'+t('이곳의 시설','Also here')+' · '+list.length+'</h3>'+rows:'')+'</div>';
   showMap(lastItems,b.code);
 }
 function routeForm(){
@@ -292,7 +318,9 @@ function campusInfo(){
   const c=campuses[state.campus];
   if(!c)return;
   const visitor=state.campus==='main'?t('정문 · 동문 / OLEV 순환버스','Main & east gates · OLEV'):state.campus==='seoul'?t('홍릉초등학교 정류장 · 후생관','Hongneung stop · Student Union'):t('구성원은 문지·화암 셔틀 시간표를 확인하세요.','Check KAIST shuttle for members.');
-  popup(nameOf(c),'<p>'+t(c.addr,c.address)+'</p><p>'+visitor+'</p><div class="actions">'+
+  const wings=state.campus==='munji'?'<h3>'+t('대학본관','Main Building')+'</h3><div class="wings">'+
+    Object.values(munjiWings).map(k=>btn('building',titleOf(k),'',k)).join('')+'</div>':'';
+  popup(nameOf(c),'<p>'+t(c.addr,c.address)+'</p>'+wings+'<p>'+visitor+'</p><div class="actions">'+
     link('https://map.kakao.com/link/to/'+encodeURIComponent(nameOf(c))+','+c.point.join(','),t('방문객 길찾기','Visitor directions'))+
     (state.campus==='seoul'?link('https://www.business.kaist.ac.kr/','KAIST Business'):link(state.campus==='main'?olev:shuttle,t('셔틀 시간표','Timetable')))+'</div>'+
     btn('campList',t('시설 목록','Places'),'list')+btn('transport',t('교통·주차 보기','Transport and parking'),'bus'));

@@ -113,8 +113,9 @@ function queuePins(){cancelAnimationFrame(pinFrame);pinFrame=requestAnimationFra
 function mapMarker(group){
   const {code,point,items}=group,b=buildings[code],active=group.codes.includes(focusCode);
   const type=items[0]?.type, color=types[type]?.[2]||'#087965',count=group.codes.length;
-  const label=state.names&&map.getZoom()>=17.5?nameOf(b):map.getZoom()<12?campusName(b.campus):code;
-  const title=(count>1?count+t('개 건물 · ',' buildings · '):items.length+t('개 시설 · ',' places · '))+group.codes.map(k=>k+' '+nameOf(buildings[k])).join(' · ');
+  const label=map.getZoom()<12?campusName(b.campus):b.campus==='munji'?
+    (state.names?titleOf(code):displayCode(code)||nameOf(b)):state.names&&map.getZoom()>=17.5?nameOf(b):code;
+  const title=(count>1?count+t('개 건물 · ',' buildings · '):items.length+t('개 시설 · ',' places · '))+group.codes.map(titleOf).join(' · ');
   const node=document.createElement('div');
   node.className='pin'+(active?' active':'')+(count>1?' bundle':'');
   node.style.setProperty('--pin',color);
@@ -131,20 +132,52 @@ function mapMarker(group){
   }).addTo(pins);
   marker.getElement().setAttribute('aria-label',title);
 }
+// The four wings share one outline. Anchor their labels to opposite corners
+// so a campus overview can show all four without moving the location points.
+function wingMarker(code,point,x,y){
+  const b=buildings[code],left='AL'.includes(b.wing),above='AF'.includes(b.wing);
+  const size=map.getSize(),title=titleOf(code);
+  const compact=state.lang==='en'&&size.x<460;
+  const label=compact?b.en.replace(' Wing','').replace('Administration','Admin'):nameOf(b);
+  const width=!state.names?46:state.lang==='ko'||compact?94:b.wing==='A'?176:140,height=34;
+  const dx=Math.max(3-x,Math.min(size.x-width-3-x,left?10-width:-10));
+  const dy=above?-height-3:3;
+  const node=document.createElement('div');
+  node.className='wingLabel'+(code===focusCode?' active':'');
+  node.innerHTML='<strong>'+displayCode(code)+'</strong>'+(state.names?'<span>'+esc(label)+'</span>':'');
+  node.style.setProperty('--dot-x',-dx+'px');
+  node.style.setProperty('--dot-y',-dy+'px');
+  const icon=L.divIcon({className:'wingPin',html:node,iconSize:[width,height],iconAnchor:[-dx,-dy]});
+  const marker=L.marker(point,{title,alt:title,icon,zIndexOffset:code===focusCode?2100:1000}).addTo(pins);
+  marker.getElement().setAttribute('aria-label',title);
+  marker.on('click',()=>openBuilding(code));
+  return {x:x+dx+width/2,y:y+dy+height/2,width};
+}
 function drawPins(){
   if(!map)return;
-  const oldFocus=document.activeElement.closest('.pinwrap')?.title;
+  const oldFocus=document.activeElement.closest('.pinwrap,.wingPin')?.title;
   pins.clearLayers();
   if(pathMode)return;
   const groups=[],zoom=map.getZoom();
   const entries=[...groupBy(visible,x=>x.b)].filter(([k])=>buildings[k].point);
   if(focusCode&&!entries.some(([k])=>k===focusCode))entries.push([focusCode,[]]);
   entries.sort(([a,aa],[b,bb])=>a===focusCode?-1:b===focusCode?1:bb.length-aa.length);
+  const wings=[];
+  if(zoom>=15.5&&state.codes){
+    for(const [k] of entries){
+      const b=buildings[k];
+      if(!b.wing||!map.getBounds().contains(b.point))continue;
+      const {x,y}=map.latLngToContainerPoint(b.point);
+      wings.push(wingMarker(k,b.point,x,y));
+    }
+  }
   for(const [code,items] of entries){
     const b=buildings[code],point=b.point;
     if(!point||!map.getBounds().contains(point))continue;
+    if(wings.length&&b.wing)continue;
     const {x,y}=map.latLngToContainerPoint(point);
-    const width=state.names&&zoom>=17.5?156:state.icons&&state.codes?(code.length>3?98:82):62;
+    const width=b.campus==='munji'&&state.names?116:state.names&&zoom>=17.5?156:state.icons&&state.codes?(code.length>3?98:82):62;
+    if(code!==focusCode&&wings.some(w=>Math.abs(w.x-x)<(w.width+width)/2&&Math.abs(w.y-y)<38))continue;
     const near=groups.find(g=>Math.abs(g.x-x)<width&&Math.abs(g.y-y)<42);
     if(near)near.codes.push(code);
     else groups.push({x,y,code,items,point,codes:[code]});

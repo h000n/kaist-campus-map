@@ -35,7 +35,7 @@ const buildings = {
 // Additional OSM reference points. Outlying campus codes are internal IDs.
 const campuses={
   main:{ko:"대전 본원",en:"Main",point:[36.3706,127.3623],addr:"대전 유성구 대학로 291",address:"291 Daehak-ro, Daejeon",zoom:16},
-  munji:{ko:"문지",en:"Munji",point:[36.39304,127.39898],addr:"대전 유성구 문지로 193",address:"193 Munji-ro, Daejeon",zoom:17},
+  munji:{ko:"문지",en:"Munji",point:[36.39328,127.39964],addr:"대전 유성구 문지로 193",address:"193 Munji-ro, Daejeon",zoom:17},
   hwa:{ko:"화암",en:"Hwaam",point:[36.40794,127.38133],addr:"대전 유성구 화암동 58-1",address:"58-1 Hwaam-dong, Daejeon",zoom:18},
   seoul:{ko:"서울",en:"Seoul",point:[37.59347,127.04630],addr:"서울 동대문구 회기로 85",address:"85 Hoegi-ro, Seoul",zoom:17}
 };
@@ -80,15 +80,33 @@ for(const [code,ko,en,lat,lng,campus='main',approx=false] of [
   ['P2','대강당 인근','Near E15',36.37228,127.3635],
   ['P3','서측 학생회관 앞','By W2',36.36724,127.36056],
   ['P4','교양분관 북측','North of N10',36.37454,127.36033],
-  ['MJ1','문지 본관','Main Building',36.39314,127.39974,'munji',true],
-  ['MJF','학부동(F)','Faculty Wing',36.39314,127.39974,'munji',true],
-  ['MJ4','식당동','Dining Hall',36.39227,127.39787,'munji',true],
   ['MJG','문지캠퍼스 정류장','Munji stop',36.39019,127.40008,'munji'],
   ['HW','화암생활관','Hwaam Dormitory',36.40794,127.38133,'hwa',true],
   ['SU','후생관','Student Union',37.59333,127.04564,'seoul'],
   ['S9','9호관','Building 9',37.59191,127.04769,'seoul'],
   ['SG','홍릉초등학교 정류장','Hongneung stop',37.59171,127.04577,'seoul']
 ]) buildings[code]={ko,en,point:[lat,lng],campus,approx};
+// Munji map numbers and wing letters are public labels. MJ keys keep old links stable.
+// Wing points are representative locations on the shared main-building footprint.
+const munjiWings={A:'MJA',L:'MJL',R:'MJR',F:'MJF'};
+for(const [code,number,ko,en,lat,lng] of [
+  ['MJ1','1','대학본관','Main Building',36.39314,127.39949],
+  ['MJA','1-1','행정동','Administration Wing',36.39339,127.39948],
+  ['MJL','1-2','강의동','Lecture Wing',36.39318,127.39889],
+  ['MJF','1-3','학부동','Faculty Wing',36.39336,127.40057],
+  ['MJR','1-4','연구동','Research Wing',36.39291,127.40001],
+  ['MJ2','2','진리관','Truth Hall',36.39101,127.40081],
+  ['MJ3','3','창조관','Creation Hall',36.39091,127.39839],
+  ['MJ4','4','식당동','Cafeteria',36.39207,127.40013],
+  ['MJ5','5','기숙사','Dormitory',36.39462,127.39937],
+  ['MJ6','6','연구1동','Research Building 1',36.39095,127.39664],
+  ['MJ7','7','연구2동','Research Building 2',36.39230,127.39675],
+  ['MJ8','8','연구3동','Research Building 3',36.39226,127.39788],
+  ['MJ9','9','공동구센터실험동','Utility Tunnel Lab',36.39208,127.40110],
+  ['MJ11','11','플랜트동','Plant Building',36.39271,127.39716],
+  ['MJ12','12','OLEV실험동','OLEV Lab',36.39156,127.40152]
+]) buildings[code]={ko,en,point:[lat,lng],campus:'munji',approx:true,number};
+for(const [wing,code] of Object.entries(munjiWings))buildings[code].wing=wing;
 for(const [code,b] of Object.entries(buildings)){
   b.code=code;
   b.campus ||= 'main';

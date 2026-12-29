@@ -13,12 +13,26 @@ function groupBy(arr,key){
   }
   return groups;
 }
-const aliases={N11:'카마 카이마루 북측식당',W2:'서측 학생회관-1 서학',N12:'학생회관-2 북학',E9:'학술 도서관 학술문화관',N1:'김병호 김삼열 IT융합빌딩',W4:'여울관 나들관',W6:'미르관 나래관',E5:'동맛골',E11:'창학',N13:'태울관',E21:'메디컬센터 클리닉'};
+const aliases={MJ1:'본관 문지본관',MJ4:'식당동 DiningHall',MJ8:'모빌리티홀',MJL:'슈펙스홀 SUPEX',N11:'카마 카이마루 북측식당',W2:'서측 학생회관-1 서학',N12:'학생회관-2 북학',E9:'학술 도서관 학술문화관',N1:'김병호 김삼열 IT융합빌딩',W4:'여울관 나들관',W6:'미르관 나래관',E5:'동맛골',E11:'창학',N13:'태울관',E21:'메디컬센터 클리닉'};
 const tasks={매점:'편의점 간식 밤에간식 convenience store',인쇄:'복사 프린터 출력 과제출력 print',식당:'학식 점심 저녁 밥 식사 restaurant',카페:'커피 coffee cafe',베이커리:'패스트푸드 빵',생활관:'기숙사'};
+// Match a single wing or a room such as L602 without treating letters in words as codes.
+const wingNames=new Map();
+for(const code of Object.values(munjiWings)){
+  const b=buildings[code];
+  for(const label of [b.number,b.ko,b.en,b.wing+b.ko,b.wing+'동'+b.ko,b.wing+b.en,b.ko+b.wing])
+    wingNames.set(norm(label),code);
+}
+function munjiWingFor(input){
+  const s=norm(input).replace(/^(?:문지(?:캠퍼스|캠)?|munji(?:campus)?)/,'');
+  const match=s.match(/^([alrf])(?:동|wing)?-?(?:(\d{3,4}[a-z]?)(?:호실|호|실)?)?$/);
+  if(match)return {code:munjiWings[match[1].toUpperCase()],room:match[2]?.toUpperCase()};
+  const code=wingNames.get(s);
+  if(code)return {code};
+}
 function prepare(x){
   const b=buildings[x.b],c=campuses[b.campus];
   x.campus=b.campus;
-  x.words=norm([x.ko,x.en,x.b,x.type,types[x.type][1],b.ko,b.en,aliases[x.b],x.location,c.ko+'캠퍼스',c.en,x.tag,x.note,tasks[x.type],
+  x.words=norm([b.campus==='munji'?'문지캠'+b.ko:'',b.wing?b.wing+'동 '+b.wing+b.ko:'',x.ko,x.en,x.b,x.type,types[x.type][1],b.ko,b.en,aliases[x.b],x.location,c.ko+'캠퍼스',c.en,x.tag,x.note,tasks[x.type],
     x.ko.includes('ATM')?'현금 현금인출기 현금인출':'',x.ko.includes('세탁')||x.ko.includes('빨래')?'세탁 빨래방':'',
     /미용실|이발소/.test(x.ko)?'머리자르기 커트':'',x.ko==='우체국'?'우편 택배보내기':'',x.ko==='자전거 매장'?'자전거고장 자전거수리':''].join(' '));
 }
@@ -28,6 +42,8 @@ function matches(x,q){
   const s=norm(q);
   if(!s)return true;
   if(Object.hasOwn(buildings,s.toUpperCase()))return x.b===s.toUpperCase();
+  const wing=munjiWingFor(q);
+  if(wing)return x.b===wing.code;
   return x.words.includes(s)||q.trim().split(/\s+/).every(t=>x.words.includes(norm(t)));
 }
 function multi(list,selected){
@@ -99,7 +115,9 @@ function queryIntent(raw){
 function filtered(list,{q='',cats=[],and=false,when='',vac=false,fav=null,user=null,radius=0,date=kst(),override=''}){
   const results=[],intent=queryIntent(q);
   let skipped=0,unknown=0;
-  const exact=list.filter(x=>[norm(x.ko),norm(x.en)].includes(norm(q)));
+  const wing=munjiWingFor(intent.text);
+  if(wing)intent.text=wing.code;
+  const exact=wing?[]:list.filter(x=>[norm(x.ko),norm(x.en)].includes(norm(q)));
   if(exact.length&&!intent.cats.length)list=exact;
   if(intent.cats.length){cats=[...new Set([...cats,...intent.cats])];and=cats.length>1}
   when=when||intent.when;
@@ -124,10 +142,14 @@ function filtered(list,{q='',cats=[],and=false,when='',vac=false,fav=null,user=n
   return {items:and?multi(results,cats):results,skipped,unknown,intent};
 }
 function placeCandidates(text,campus){
-  const s=norm(text.replace(/\d{1,2}:\d\d/g,'').replace(/[~–—]/g,'')),codes=Object.keys(buildings).filter(k=>!campus||buildings[k].campus===campus);
+  const s=norm(text.replace(/\d{1,2}[:：]\d\d/g,'').replace(/[~–—]/g,''));
+  if(!campus&&/^(문지|munji)/.test(s))campus='munji';
+  const codes=Object.keys(buildings).filter(k=>!campus||buildings[k].campus===campus);
   if(!s)return [];
   const chosen=text.match(/^\s*\[([A-Z0-9-]+)\]/i)?.[1].toUpperCase();
   if(codes.includes(chosen))return [chosen];
+  const wing=munjiWingFor(s);
+  if(wing&&codes.includes(wing.code))return [wing.code];
   const roomCode=text.match(/\b([ENW]\d+(?:-\d)?)-(\d{3,4})\b/i)?.[1].toUpperCase();
   if(codes.includes(roomCode))return [roomCode];
   const exact=codes.filter(k=>k===s.toUpperCase()||new RegExp('(?:^|[^A-Z0-9-])'+k+'(?![A-Z0-9-])','i').test(text));
@@ -154,7 +176,7 @@ function parsePlan(input,campus){
     const invalid=fields.some(m=>+m[1]>23||+m[2]>=60||m[2].length!==2);
     const times=fields.map(m=>+m[1]*60+ +m[2]);
     const error=invalid||times.length>2?'time':times.length===2&&times[1]<times[0]?'reverse':'';
-    const room=line.match(/(?:[ENW]\d+(?:-\d)?[-\s(]+)(\d{3,4}[A-Z]?)(?:호|실|\b)/i)?.[1]||'';
+    const room=munjiWingFor(line.replace(/\d{1,2}[:：]\d\d/g,'').replace(/[~–—]/g,''))?.room||line.match(/(?:[ENW]\d+(?:-\d)?[-\s(]+)(\d{3,4}[A-Z]?)(?:호|실|\b)/i)?.[1]||'';
     const choices=placeCandidates(line,campus);
     const code=choices.length===1?choices[0]:undefined;
     rows.push({line,code,choices,room,error,start:times[0],end:times[1]});

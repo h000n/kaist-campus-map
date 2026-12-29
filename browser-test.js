@@ -124,5 +124,24 @@ window.addEventListener('load',async()=>{
     await resize(390,844);
     return fits()&&visible('schedule')&&visible('grip')&&el('schedule').value==='10:00 E11';
   });
+  await check('문지캠퍼스 4개 동 마커와 강의실 검색, 도착지 연결',async()=>{
+    await resize(320,568);
+    click('campus','munji');click('close');
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const pins=[...app.querySelectorAll('.wingPin')];
+    if(pins.length!==4)throw Error('마커 '+pins.length+'개');
+    for(const code of ['A','L','R','F']){
+      const pin=pins.find(p=>p.title.startsWith(code));
+      const r=pin.getBoundingClientRect();
+      if(!pin.contains(app.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))throw Error(code+' 마커 가림');
+    }
+    el('search').focus();fill('search','L602');
+    const entry=el('suggest').querySelector('[data-key="MJL"]');
+    if(!entry||!entry.textContent.includes('강의동'))return false;
+    click('clearQuery');el('panelSize').click();
+    click('campus','munji');
+    el('popup').querySelector('[data-key="MJL"]').click();click('to','MJL');
+    return el('to').value==='MJL'&&el('to').selectedOptions[0].textContent==='L동 강의동';
+  });
   document.querySelector('output').textContent=count+'개 중 '+(count-failed)+'개 통과';
 });
